@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fermi Pico Bagel Game</title>
+    <h1>Fermi Pico Bagel Game</h1>
+
+    <div id="instructions">
+        <h2>How to Play</h2>
+        <p>1. Click "Start New Game" to begin.</p>
+        <p>2. Guess the number by entering it and clicking "Submit Guess".</p>
+        <p>3. Fermi → correct digit in the correct place, Pico → correct digit in wrong place, Bagel → no correct digits.</p>
+        <p>4. Check your previous guesses in the "Guess History" section.</p>
+    </div>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #f5f5f5;
+        }
+        
+        #game {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        input {
+            padding: 8px;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        
+        button {
+            padding: 8px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        button:hover {
+            background-color: #45a049;
+        }
+        
+        #output {
+            margin: 15px 0;
+            min-height: 24px;
+            font-weight: bold;
+        }
+        
+        #history-container {
+            background-color: white;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        #guessHistoryList {
+            list-style: none;
+            padding: 0;
+            text-align: left;
+        }
+        
+        #guessHistoryList li {
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        #guessHistoryList li:last-child {
+            border-bottom: none;
+        }
+        
+        .fermi { color: #4CAF50; font-weight: bold; }
+        .pico { color: #2196F3; font-weight: bold; }
+        .bagel { color: #f44336; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <main>
+        
+        <div id="game">
+            <button id="startBtn">Start New Game</button>
+            <div class="guess-input">
+                <input type="text" id="guessInput" placeholder="Enter your guess">
+                <button id="submitBtn">Submit Guess</button>
+            </div>
+            <div id="output"></div>
+        </div>
+        
+        <div id="history-container">
+            <h2>Guess History</h2>
+            <ul id="guessHistoryList"></ul>
+        </div>
+    </main>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+        let startBtn = document.getElementById('startBtn');
+        let submitBtn = document.getElementById('submitBtn');
+        let guessInput = document.getElementById('guessInput');
+        let outputDiv = document.getElementById('output');
+        let historyList = document.getElementById('guessHistoryList');
+
+        startBtn.addEventListener('click', startGame);
+        submitBtn.addEventListener('click', makeGuess);
+
+        async function startGame() {
+            try {
+                const response = await fetch(`${API_URL}/start`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                outputDiv.textContent = `New game started! Guess a ${data.length}-digit number.`;
+                guessInput.value = '';
+                historyList.innerHTML = '';
+            } catch (error) {
+                console.error('Error:', error);
+                outputDiv.textContent = 'Failed to start game. Please try again.';
+            }
+        }
+
+        async function makeGuess() {
+            const guess = guessInput.value.trim();
+            
+            if (!guess) {
+                outputDiv.textContent = 'Please enter a guess first!';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/guess`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ guess })
+                });
+                
+                const data = await response.json();
+                outputDiv.textContent = data.result;
+                guessInput.value = '';
+                loadHistory();
+            } catch (error) {
+                console.error('Error:', error);
+                outputDiv.textContent = 'Failed to submit guess. Please try again.';
+            }
+        }
+
+        async function loadHistory() {
+            try {
+                const response = await fetch(`${API_URL}/history`);
+                const data = await response.json();
+                historyList.innerHTML = '';
+                
+                if (data.history.length === 0) {
+                    historyList.innerHTML = '<li>No guesses yet</li>';
+                    return;
+                }
+                
+                data.history.forEach(([guess, result], index) => {
+                    const li = document.createElement('li');
+                    
+                    // Determine result type for styling
+                    let resultClass = 'bagel';
+                    if (result.includes('Fermi')) resultClass = 'fermi';
+                    else if (result.includes('Pico')) resultClass = 'pico';
+                    
+                    li.innerHTML = `
+                        <span>Guess ${index + 1}:</span>
+                        <strong>${guess}</strong> → 
+                        <span class="${resultClass}">${result}</span>
+                    `;
+                    historyList.appendChild(li);
+                });
+            } catch (error) {
+                console.error('Error:', error);
+                historyList.innerHTML = '<li>Failed to load history</li>';
+            }
+        }
+        
+        // Initialize game on page load
+        startGame();
+    </script>
+</body>
+</html>
